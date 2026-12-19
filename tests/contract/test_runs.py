@@ -7,6 +7,16 @@ import pytest
 from tests.contract.conftest import new_run_id
 
 
+def test_a_heartbeat_repeating_the_previous_message_adds_no_event_but_still_updates_progress(backend, reporter):
+    run_id = reporter.start()
+    for percent, message in ((1, "Progress: 1%"), (1, "Progress: 1%"), (2, "Progress: 1%"), (3, "Progress: 3%")):
+        resp = reporter.event(event_type="heartbeat", message=message, run_id=run_id, job_id="J", target_id="T",
+                              percent_complete=percent)
+        assert resp.status_code == 201, resp.text
+    assert [e["message"] for e in backend.events(run_id)] == ["Starting", "Progress: 1%", "Progress: 3%"]
+    assert reporter.run(run_id)["percent_complete"] == 3
+
+
 def test_start_creates_a_running_run(backend, reporter):
     run_id = new_run_id()
     resp = reporter.event(

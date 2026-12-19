@@ -103,7 +103,7 @@ A `null` for an optional field counts as absent.
 2. The agent's last-contact time is updated, together with `version`, `agent_type` and `hostname` when given.
 3. The job (`job_id`) and target (`target_id`) are created when first seen, and renamed when `job_name` or `target_label` differ from what is stored.
 4. The run is looked up by `run_id` within the target (it is required). If none exists it is created with status `running` from `backup_type`, `source`, `destination` and `job_run_id`. If one exists it is reused.
-5. An event row is stored (`event_type`, `message`, `stage`, `error_code`, `timestamp`).
+5. An event row is stored (`event_type`, `message`, `stage`, `error_code`, `timestamp`). A `heartbeat` identical in `message`, `stage` and `error_code` to the run's previous event is not stored again (its progress fields are still applied), so an agent can post often and change `message` only when there is something new to show, for example one progress line per percent.
 6. If `event_type` is `"backup_complete"` or `"error"` **and** `duration_seconds` is present, the run is finalized: status, completion time, runtime, file and byte counts, error fields, `external_id`, and `percent_complete` (100 on success, unchanged otherwise).
 7. Otherwise, any of `percent_complete`, `bytes_per_second`, `eta_seconds`, `current_item`, `files_backed_up` or `bytes_backed_up` that are present are applied as a non-finalizing progress update. Omitted fields are left unchanged. A later verify-step event without `duration_seconds` never overwrites a finished run's outcome.
 
@@ -139,14 +139,14 @@ X-API-Key: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 #### Example: mid-run progress update
 
-Sent periodically (throttled, for example every 5 to 10 seconds) while a job runs. It omits `duration_seconds`, so it never finalizes the run.
+Sent periodically (throttled, for example every 5 to 10 seconds) while a job runs. The dashboard shows `message` in the run's event list and skips a repeat of the previous one (see Behavior). It omits `duration_seconds`, so it never finalizes the run.
 
 ```json
 POST /api/v2/events
 X-API-Key: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 {
   "event_type": "heartbeat",
-  "message": "Backup in progress",
+  "message": "Progress: 42% 1.2 GiB of 2.8 GiB, 120 MiB/s, ETA 0:03:30, 5 of 200 files",
   "run_id": "3f9a...uuid",
   "job_id": "b1c4...uuid",
   "job_name": "Jim-Home",
