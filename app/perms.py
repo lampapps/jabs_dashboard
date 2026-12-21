@@ -82,7 +82,8 @@ def fix_permissions(user: Optional[str] = None) -> list:
             for entry in dirs:
                 apply(Path(root) / entry, uid, gid, DATA_DIR_MODE)
             for entry in files:
-                apply(Path(root) / entry, uid, gid, DATA_FILE_MODE)
+                in_backups = settings.BACKUP_DIR in (Path(root) / entry).parents
+                apply(Path(root) / entry, uid, gid, 0o600 if in_backups else DATA_FILE_MODE)
     for problem in problems:
         logger.warning("fix_permissions: %s", problem)
     return problems

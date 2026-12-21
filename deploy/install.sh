@@ -50,8 +50,10 @@ die() { echo "error: $*" >&2; exit 1; }
 [[ $BIN_DIR =~ ^/[A-Za-z0-9_./-]*$ ]] || die "unsupported characters in --bin-dir"
 ((WRAPPER_ONLY && WRAPPER == 0)) && die "--wrapper-only and --no-wrapper contradict each other"
 
+COPY_TO=""   # the mounted directory of backup.copy_to, if any: the tick unit may write there ("-" = ignore if unmounted)
+
 render() {  # render SRC DEST
-    sed -e "s|@USER@|$SERVICE_USER|g" -e "s|@APP_DIR@|$APP_DIR|g" -e "s|@NAME@|$NAME|g" \
+    sed -e "s|@USER@|$SERVICE_USER|g" -e "s|@APP_DIR@|$APP_DIR|g" -e "s|@NAME@|$NAME|g" -e "s|@COPY_TO@|$COPY_TO|g" \
         "$1" > "$2"
 }
 
@@ -113,6 +115,9 @@ mkdir -p "$APP_DIR/data"
 .venv/bin/python -c 'import sys; from app import perms; perms.fix_permissions(sys.argv[1])' "$SERVICE_USER"
 runuser -u "$SERVICE_USER" -- "$APP_DIR/.venv/bin/python" -m app config \
     || die "config check failed as $SERVICE_USER (fix the config, or check that the account exists and can read config/)"
+
+COPY_TO=$(.venv/bin/python -c 'from app import config; print(config.load_config().backup.copy_to)' 2>/dev/null) || COPY_TO=""
+[[ -z $COPY_TO ]] || COPY_TO="-$COPY_TO"
 
 tmp=$(mktemp)
 trap 'rm -f "${tmp:-}"' EXIT

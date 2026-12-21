@@ -34,8 +34,8 @@ Run as `jabs-dashboard <command>` (it runs as root through `sudo`; commands that
 | `agent check-key` | Find which agent an API key belongs to, and whether it would be accepted; the key is read from a hidden prompt, or from stdin when piped (`echo "$KEY" \| ... agent check-key`) |
 | `agent remove NAME --yes [--purge-history]` | Delete an agent from the registry; `--purge-history` also deletes its runs, status and storage samples |
 | `orphans` | List stored history that nothing configures any more: agents removed from `agents.yaml`, and jobs an agent no longer reports |
-| `backup [--dest FILE]` | Consistent copy of the database, safe while running |
-| `restore FILE --yes` | Replace the database with a backup; the current one is first saved as `pre-restore-<time>.sqlite` |
+| `backup [--dest FILE] [--db-only] [--secrets]` | Bundle of the database and the config files (add `.env` with `--secrets`), safe while running; see [Backup and restore](backup.md) |
+| `restore FILE --yes [--db-only]` | Restore a bundle or a `.sqlite` backup; the current state is first saved as `pre-restore-<time>` (the newest 3 are kept) |
 | `vacuum` | Reclaim free space in the database file |
 | `check-db` | Integrity check, size and row counts (exit status 1 when problems are found) |
 | `meta` | Show internal state such as the last tick and digest times |
@@ -47,4 +47,4 @@ Run as `jabs-dashboard <command>` (it runs as root through `sudo`; commands that
 
 ## Periodic tasks
 
-The timer runs `python -m app tick` every 5 minutes: failing runs that have gone quiet (a run still `running` with no update for `runs.stale_minutes`, default 360, becomes `failed` with "No updates from the agent (interrupted?)"), daily rollup, agent status changes, alerts, digest, drive and S3 sampling, the daily release look-up, and deleting runs and events older than `retention.runs_days` (their per-day counts stay for `rollup_days`) and old status and storage data. A failing task is logged and does not stop the others.
+The timer runs `python -m app tick` every 5 minutes: failing runs that have gone quiet (a run still `running` with no update for `runs.stale_minutes`, default 360, becomes `failed` with "No updates from the agent (interrupted?)"), daily rollup, agent status changes, the scheduled [backup](backup.md), alerts, digest, drive and S3 sampling, the daily release look-up, and deleting runs and events older than `retention.runs_days` (their per-day counts stay for `rollup_days`) and old status and storage data. A failing task is logged and does not stop the others.

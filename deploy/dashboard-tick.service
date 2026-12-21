@@ -19,4 +19,4 @@ RestrictNamespaces=yes
 LockPersonality=yes
 SystemCallFilter=@system-service
 CapabilityBoundingSet=
-ReadWritePaths=@APP_DIR@/data
+ReadWritePaths=@APP_DIR@/data @COPY_TO@

@@ -11,7 +11,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Static
 
-from ... import config, db, maintenance, settings
+from ... import backup, config, db, maintenance, settings
 from ..app import Pane
 from ..logs import audit
 from ..util import db_state, format_bytes, one_line, run_db
@@ -67,7 +67,7 @@ class DatabasePane(Pane):
             info.update("\n".join(lines + [f"Cannot read it: {state['error']}"]))
             return
         sizes = maintenance.file_sizes()
-        backups = await asyncio.to_thread(maintenance.list_backups)
+        backups = await asyncio.to_thread(backup.list_backups)
         lines.append(f"Schema version: {state['version']} (this code supports {state['supported']})")
         lines.append(f"Size: {format_bytes(sizes['db'])} + {format_bytes(sizes['wal'])} WAL")
         lines.append(f"Backups: {len(backups)} in {settings.BACKUP_DIR}")
@@ -105,41 +105,56 @@ class DatabasePane(Pane):
     async def do_backup(self) -> None:
         if not await self._require_current():
             return
-        default = settings.BACKUP_DIR / f"jabs-{datetime.now():%Y%m%d-%H%M%S}.sqlite"
-        fields = [{"key": "file", "label": "Write the backup to", "kind": "text", "value": str(default)}]
+        default = settings.BACKUP_DIR / backup.default_name()
+        fields = [
+            {"key": "file", "label": "Write the backup to", "kind": "text", "value": str(default),
+             "help": "A .tar.gz bundle (database and config files); a name ending in .sqlite writes the database only."},
+            {"key": "secrets", "label": "Include .env (SMTP and AWS credentials)", "kind": "bool", "value": False},
+        ]
 
         def submit(values: dict) -> Path:
             if not values["file"]:
                 raise ValueError("enter a file name")
-            return db.backup(Path(values["file"]))
+            return backup.manual_backup(Path(values["file"]), secrets=values["secrets"])
 
         path = await self.admin.form("Back up the database", fields, submit, "Back up")
         if path:
-            audit("database backed up", file=path)
+            audit("backup taken", file=path)
             await self.reload()
             await self.admin.show("Backup written", f"{path}\n{format_bytes(path.stat().st_size)}")
 
     async def do_restore(self) -> None:
-        backups = await asyncio.to_thread(maintenance.list_backups)
+        backups = await asyncio.to_thread(backup.list_backups)
         options = [(f"{p.name}   {format_bytes(size)}   {datetime.fromtimestamp(mtime):%Y-%m-%d %H:%M}", str(p))
                    for p, size, mtime in backups]
         chosen = await self.admin.pick("Restore from which backup?", options, "Or enter the path of a backup file:")
         if not chosen:
             return
-        version = await asyncio.to_thread(maintenance.check_backup_file, Path(chosen))
+        info = await asyncio.to_thread(backup.check, Path(chosen))
+        contents = ", ".join(info["files"])
+        db_only = False
+        if info["kind"] == "bundle" and len(info["files"]) > 1:
+            what = await self.admin.choose(
+                "Restore from a bundle", f"{chosen} holds: {contents}.\nRestore everything, or only the database?",
+                [("Everything in the bundle", False), ("Database only", True), ("Cancel", None)])
+            if what is None:
+                return
+            db_only = what
         ok, _ = await self.admin.confirm(
             "Restore the database",
-            f"Replace the live database with {chosen} (schema version {version}).\n\nThe current database is saved first "
-            "as pre-restore-<time>.sqlite in the backup directory. A running dashboard sees the restored data at once.",
+            f"Replace the live {'database' if db_only or info['kind'] == 'database' else contents} with {chosen} "
+            f"(schema version {info['schema_version']}).\n\nThe current state is saved first as pre-restore-<time> in "
+            "the backup directory (the newest 3 are kept). A running dashboard sees the restored data at once.",
             confirm="Restore", danger=True, type_word="RESTORE")
         if not ok:
             return
-        result = await asyncio.to_thread(maintenance.restore, Path(chosen))
-        audit("database restored", file=chosen)
+        result = await asyncio.to_thread(backup.restore, Path(chosen), db_only)
+        audit("backup restored", file=chosen, restored=",".join(result["restored"]))
         self._integrity = "not checked"
         await self.reload()
-        saved = f"\nPrevious database saved as {result['safety_copy']}" if result["safety_copy"] else ""
-        await self.admin.show("Restored", f"Schema version {result['schema_version']}.{saved}")
+        saved = f"\nPrevious state saved as {result['safety_copy']}" if result["safety_copy"] else ""
+        await self.admin.show("Restored", f"Restored {', '.join(result['restored'])} "
+                                          f"(schema version {result['schema_version']}).{saved}")
 
     async def do_check(self) -> None:
         if not await self._require_current():

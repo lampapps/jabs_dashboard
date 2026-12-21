@@ -43,6 +43,7 @@ To move to a newer release later: `jabs-dashboard update` (see [Updating](docs/u
 | [Updating](docs/updating.md) | Release tags, the `update` command, what an update checks |
 | [Update notices](docs/update-notices.md) | How the dashboard learns about new releases of itself and the agents, and where it shows them |
 | [Configuration](docs/configuration.md) | Config files, secrets, agents |
+| [Backup and restore](docs/backup.md) | Bundles, the scheduled backup, the off-box copy, restoring |
 | [Usage](docs/usage.md) | Web pages, every command, periodic tasks |
 | [Admin console](docs/admin-console.md) | The seven tabs; it runs as root |
 | [Email alerts](docs/email-alerts.md) | Offline alerts and the digest |

@@ -168,6 +168,23 @@ class RunsConfig(_Model):
     stale_minutes: int = Field(360, ge=1)   # a 'running' run the agent has not touched for this long is marked failed
 
 
+class BackupConfig(_Model):
+    """Scheduled backups taken by the tick (see app/backup.py)."""
+
+    enabled: bool = True
+    schedule: str = "0 3 * * *"
+    keep: int = Field(14, ge=1, le=1000)   # scheduled backups kept, here and in copy_to
+    include_secrets: bool = False          # add .env (SMTP and AWS credentials) to the bundles
+    copy_to: str = Field("", pattern=r"^(/[A-Za-z0-9_./-]*)?$")   # an already mounted directory for an off-box copy
+
+    @field_validator("schedule")
+    @classmethod
+    def _cron(cls, value: str) -> str:
+        if len(value.split()) != 5 or not croniter.is_valid(value):
+            raise ValueError("must be a valid 5-field cron expression")
+        return value
+
+
 class UpdateRepo(_Model):
     """A repository to look for release tags in: a built-in component (by name) with another URL, or a custom one."""
 
@@ -205,6 +222,7 @@ class Config(_Model):
     email: EmailConfig = Field(default_factory=EmailConfig)
     retention: RetentionConfig = Field(default_factory=RetentionConfig)
     runs: RunsConfig = Field(default_factory=RunsConfig)
+    backup: BackupConfig = Field(default_factory=BackupConfig)
     updates: UpdatesConfig = Field(default_factory=UpdatesConfig)
 
     @field_validator("timezone")

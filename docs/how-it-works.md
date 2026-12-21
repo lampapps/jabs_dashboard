@@ -29,7 +29,7 @@ GET  /api/heartbeat    health check for monitors such as Uptime Kuma; no key nee
 | --- | --- |
 | `app/` | The Flask app (`web/`), the CLI (`__main__.py`), the admin console (`admin/`), the database (`db.py`, one schema), the tick tasks, mail and the release check |
 | `config/` | `config.yaml`, `agents.yaml` and their `*.example.*` templates |
-| `data/` | The database and its backups, owned by the service account; never tracked |
+| `data/` | The database and its [backups](backup.md), owned by the service account; never tracked |
 | `deploy/` | `bootstrap.sh`, `install.sh`, `command.sh` and the systemd unit templates |
 | `docs/` | These pages and the Agent API guide |
 | `tests/` | `unit`, `contract` and `js` |

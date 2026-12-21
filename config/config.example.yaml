@@ -63,6 +63,18 @@ retention:
 runs:
   stale_minutes: 360     # a run still 'running' with no update from its agent for this long is marked failed
 
+# Backups: the tick writes a bundle (database + config.yaml + agents.yaml) to data/backups/ on this schedule and keeps
+# the newest `keep`. Take one by hand with `jabs-dashboard backup`. .env (SMTP and AWS credentials) is left out unless
+# include_secrets is true; a bundle with it is as sensitive as .env itself.
+# copy_to: an absolute path of a directory that is ALREADY mounted (NFS, SMB, ...) for an off-box copy; the copy is
+# skipped when it is missing. Re-run deploy/install.sh (or `update`) after changing it so the tick unit may write there.
+backup:
+  enabled: true
+  schedule: "0 3 * * *"  # 5-field cron expression
+  keep: 14
+  include_secrets: false
+#  copy_to: "/mnt/nas/jabs-backups"
+
 # Update notices: about once a day the tick looks for the newest release tag (vMAJOR.MINOR.PATCH) of the dashboard and
 # of each agent type in their GitHub repositories (`git ls-remote`, so the host needs git and internet access) and
 # compares it with the version each one reports. The dashboard only shows the result; nothing is ever installed

@@ -592,7 +592,7 @@ class TestDatabase:
             await wait_dialog(pilot, app, "Backup written")
 
         drive(scenario)
-        assert len(list(settings.BACKUP_DIR.glob("jabs-*.sqlite"))) == 1
+        assert len(list(settings.BACKUP_DIR.glob("jabs-backup-*.tar.gz"))) == 1
 
     def test_backup_refuses_to_overwrite(self, home):
         db.init_db()

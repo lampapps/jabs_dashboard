@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 
 from app import __main__ as cli
+from app import backup as bk
 from app import config, db, maintenance, settings, tick
 
 from ..seed import add_run as seed_run, add_schedule, aid, ensure_agent, ensure_job
@@ -299,7 +300,7 @@ class TestRestore:
         add_run(conn, job="after")
         conn.close()
 
-        result = maintenance.restore(backup)
+        result = bk.restore(backup)
         assert result["schema_version"] == db.SCHEMA_VERSION
         assert result["safety_copy"].exists()
         fresh = db.connect()
@@ -316,7 +317,7 @@ class TestRestore:
         junk.write_text("not a database")
         add_run(conn)
         with pytest.raises(db.DbError):
-            maintenance.restore(junk)
+            bk.restore(junk)
         assert count(conn, "runs") == 1
         assert not list(settings.BACKUP_DIR.glob("pre-restore-*")) if settings.BACKUP_DIR.exists() else True
 
@@ -342,7 +343,7 @@ class TestRestore:
     def test_backups_are_listed_newest_first(self, conn, home):
         db.backup(settings.BACKUP_DIR / "a.sqlite")
         db.backup(settings.BACKUP_DIR / "b.sqlite")
-        assert {p.name for p, _, _ in maintenance.list_backups()} == {"a.sqlite", "b.sqlite"}
+        assert {p.name for p, _, _ in bk.list_backups()} == {"a.sqlite", "b.sqlite"}
 
 
 class TestTick:

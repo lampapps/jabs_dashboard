@@ -6,7 +6,7 @@ import time
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from . import activity, db, notify, releases, runs, status, storage
+from . import activity, backup, db, notify, releases, runs, status, storage
 from .config import Config
 
 logger = logging.getLogger(__name__)
@@ -36,6 +36,7 @@ TASKS = [
     ("agent status", status.tick_task),
     ("offline alerts", notify.offline_alerts),
     ("digest", notify.digest_task),
+    ("backup", backup.tick_task),
     ("drive usage", storage.collect_drives),
     ("runs purge", _purge_runs),
     ("storage purge", storage.purge_old),

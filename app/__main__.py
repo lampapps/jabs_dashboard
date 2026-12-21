@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from . import config, db, mailer, maintenance, perms, releases, settings, tick, update
+from . import backup, config, db, mailer, maintenance, perms, releases, settings, tick, update
 
 
 def _cmd_initdb(_args: argparse.Namespace) -> int:
@@ -73,8 +73,8 @@ def _cmd_testmail(_args: argparse.Namespace) -> int:
 
 
 def _cmd_backup(args: argparse.Namespace) -> int:
-    dest = args.dest or settings.BACKUP_DIR / f"jabs-{datetime.now():%Y%m%d-%H%M%S}.sqlite"
-    print(f"backup written to {db.backup(dest)}")
+    path = backup.manual_backup(args.dest, args.db_only, args.secrets)
+    print(f"backup written to {path}")
     return 0
 
 
@@ -201,14 +201,15 @@ def _cmd_orphans(_args: argparse.Namespace) -> int:
 
 
 def _cmd_restore(args: argparse.Namespace) -> int:
-    maintenance.check_backup_file(args.file)
+    info = backup.check(args.file)
     if not args.yes:
-        print(f"restore replaces the database with {args.file}; re-run with --yes to confirm", file=sys.stderr)
+        what = "the database" if args.db_only or info["kind"] == "database" else ", ".join(info["files"])
+        print(f"restore replaces {what} with {args.file}; re-run with --yes to confirm", file=sys.stderr)
         return 2
-    result = maintenance.restore(args.file)
+    result = backup.restore(args.file, db_only=args.db_only)
     if result["safety_copy"]:
-        print(f"current database saved to {result['safety_copy']}")
-    print(f"{settings.DB_PATH}: restored (schema version {result['schema_version']})")
+        print(f"current state saved to {result['safety_copy']}")
+    print(f"restored {', '.join(result['restored'])} (schema version {result['schema_version']})")
     return 0
 
 
@@ -427,11 +428,16 @@ def build_parser() -> argparse.ArgumentParser:
     add("tick", _cmd_tick, "run the periodic tasks once (driven by the systemd timer)").add_argument(
         "-v", "--verbose", action="store_true", help="print each task's duration and result")
     add("testmail", _cmd_testmail, "send a test message with the email settings")
-    add("backup", _cmd_backup, "write a consistent copy of the database").add_argument(
-        "--dest", type=Path, help="output file (default: data/backups/jabs-<timestamp>.sqlite)")
-    restore = add("restore", _cmd_restore, "replace the database with a backup (the current one is saved first)")
+    backup_cmd = add("backup", _cmd_backup, "write a backup bundle: the database and the config files")
+    backup_cmd.add_argument(
+        "--dest", type=Path, help="output file (default: data/backups/jabs-backup-<timestamp>.tar.gz; "
+                                  "a name ending in .sqlite writes the database only)")
+    backup_cmd.add_argument("--db-only", action="store_true", help="write only a copy of the database (a .sqlite file)")
+    backup_cmd.add_argument("--secrets", action="store_true", help="also include .env (SMTP and AWS credentials)")
+    restore = add("restore", _cmd_restore, "restore a backup (the current state is saved first)")
     restore.add_argument("file", type=Path)
-    restore.add_argument("--yes", action="store_true", help="confirm replacing the database")
+    restore.add_argument("--db-only", action="store_true", help="restore only the database of a bundle, not the config")
+    restore.add_argument("--yes", action="store_true", help="confirm replacing the current state")
     add("vacuum", _cmd_vacuum, "reclaim free space in the database file")
     add("check-db", _cmd_check_db, "run the integrity check and show size and row counts")
     add("meta", _cmd_meta, "show the internal key/value state (last tick, digest time, revision)")

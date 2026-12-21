@@ -1,7 +1,6 @@
 """Database maintenance for the admin tools: integrity, vacuum, restore, and deleting stored history."""
 
 import sqlite3
-from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -66,14 +65,6 @@ def reset_database() -> int:
     return db.init_db()
 
 
-def list_backups() -> list:
-    """Backup files in the backup directory, newest first, as (path, bytes, mtime)."""
-    if not settings.BACKUP_DIR.is_dir():
-        return []
-    files = [p for p in settings.BACKUP_DIR.iterdir() if p.is_file() and p.suffix == ".sqlite"]
-    return [(p, p.stat().st_size, p.stat().st_mtime) for p in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)]
-
-
 def check_backup_file(source: Path) -> int:
     """Validate that `source` is an intact database this version can use; returns its schema version."""
     if not source.is_file():
@@ -98,25 +89,6 @@ def check_backup_file(source: Path) -> int:
         raise db.DbError(
             f"{source} has schema version {version}, newer than this code supports ({db.SCHEMA_VERSION})")
     return version
-
-
-def restore(source: Path) -> dict:
-    """Replace the live database with a backup, after saving the current one as pre-restore-<time>.sqlite."""
-    source = Path(source)
-    check_backup_file(source)
-    safety = None
-    if settings.DB_PATH.exists():
-        safety = db.backup(settings.BACKUP_DIR / f"pre-restore-{datetime.now():%Y%m%d-%H%M%S}.sqlite")
-    reader = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
-    target = db.connect()
-    try:
-        reader.backup(target)
-    except sqlite3.Error as exc:
-        raise db.DbError(f"restore failed: {exc}") from exc
-    finally:
-        target.close()
-        reader.close()
-    return {"safety_copy": safety, "schema_version": db.init_db()}
 
 
 def resolve_job(conn: sqlite3.Connection, agent_id: str, ref: str) -> str:

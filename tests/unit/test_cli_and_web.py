@@ -107,7 +107,7 @@ class TestCli:
 
     def test_backup_writes_a_database_copy(self, home, capsys):
         run_cli(capsys, "initdb")
-        code, _, _ = run_cli(capsys, "backup")
+        code, _, _ = run_cli(capsys, "backup", "--db-only")
         assert code == 0
         (copy,) = settings.BACKUP_DIR.glob("jabs-*.sqlite")
         conn = sqlite3.connect(copy)
