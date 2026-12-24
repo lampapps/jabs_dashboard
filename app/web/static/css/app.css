@@ -40,6 +40,8 @@ main, .topbar, .badges, #banners, footer { max-width: 1280px; margin: 0 auto; pa
 .topbar nav a:hover { color: var(--text); }
 .topbar nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
 .topbar-right { display: flex; align-items: center; gap: .75rem; }
+.update-flag { display: inline-flex; color: var(--muted); line-height: 0; }
+.update-flag:hover { color: var(--text); }
 footer { padding-top: 1rem; padding-bottom: 2rem; }
 
 .btn {

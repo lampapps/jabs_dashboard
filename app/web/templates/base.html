@@ -18,8 +18,11 @@
       <a href="{{ url_for('pages.agents') }}"{% if page == 'agents' %} aria-current="page"{% endif %}>Agents</a>
     </nav>
     <div class="topbar-right">
-      {% if update_notice %}<span class="pill pill-stopped" title="Installed v{{ update_notice.installed }}, latest {{ update_notice.latest }}. On the host, run: jabs-dashboard update">Dashboard update available</span>{% endif %}
-      {% if agent_updates %}<a class="pill pill-stopped" href="{{ url_for('pages.agents') }}" title="Open the Agents page to see which agents are behind">Agent updates available</a>{% endif %}
+      {% if update_notice or agent_updates %}
+      <a class="update-flag" href="{{ url_for('pages.agents') }}" aria-label="Updates available" title="{% if update_notice %}Dashboard update: installed v{{ update_notice.installed }}, latest {{ update_notice.latest }} (run jabs-dashboard update on the host).{% endif %}{% if update_notice and agent_updates %} {% endif %}{% if agent_updates %}Agent updates available: open the Agents page to see which agents are behind.{% endif %}">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>
+      </a>
+      {% endif %}
       <span id="updated" class="sub"></span>
       <button id="theme-toggle" class="btn" type="button">Light mode</button>
     </div>

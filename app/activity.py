@@ -25,6 +25,9 @@ BUCKET_STATUSES = {
     for b in ("success", "purged", "failed", "stopped", "running")
 }
 
+# Job names listed per day and outcome in the chart tooltip.
+MAX_JOBS_PER_BUCKET = 15
+
 # A purged run succeeded before its artifact was rotated away, so metrics still count it as a success.
 SUCCESSFUL_STATUSES = BUCKET_STATUSES["success"] + BUCKET_STATUSES["purged"]
 
@@ -48,6 +51,29 @@ def _count_runs(conn: sqlite3.Connection, tz: ZoneInfo, since: float) -> dict:
         key = (datetime.fromtimestamp(row["started_at"], tz).date().isoformat(), row["agent_id"], bucket(row["status"]))
         counts[key] = counts.get(key, 0) + 1
     return counts
+
+
+def _job_names(conn: sqlite3.Connection, tz: ZoneInfo, since: float, agent_id: Optional[str]) -> dict:
+    """Return {(day, bucket): {job_name: runs}} for runs started at or after `since`."""
+    names: dict = {}
+    query = "SELECT job_name, started_at, status FROM run_view WHERE started_at >= ?"
+    params: list = [since]
+    if agent_id:
+        query += " AND agent_id = ?"
+        params.append(agent_id)
+    for row in conn.execute(query, params):
+        key = (datetime.fromtimestamp(row["started_at"], tz).date().isoformat(), bucket(row["status"]))
+        per_job = names.setdefault(key, {})
+        per_job[row["job_name"]] = per_job.get(row["job_name"], 0) + 1
+    return names
+
+
+def _describe_jobs(per_job: dict) -> list:
+    """Sorted 'name' / 'name x N' lines, capped at MAX_JOBS_PER_BUCKET with a trailing '+N more'."""
+    lines = [name if n == 1 else f"{name} \u00d7{n}" for name, n in sorted(per_job.items())]
+    if len(lines) > MAX_JOBS_PER_BUCKET:
+        lines = lines[:MAX_JOBS_PER_BUCKET] + [f"+{len(lines) - MAX_JOBS_PER_BUCKET} more"]
+    return lines
 
 
 def rollup_daily(conn: sqlite3.Connection, tz: ZoneInfo, now: float, runs_days: int) -> None:
@@ -86,7 +112,8 @@ def activity(conn: sqlite3.Connection, tz: ZoneInfo, now: float, days: int, runs
     """Daily run counts per bucket for the last `days` days, oldest first.
 
     Days inside the raw-retention window are counted live (so running jobs show immediately);
-    older days come from the stored rollup.
+    older days come from the stored rollup. `jobs` lists the job names behind each count; it covers
+    only the live days, since the rollup keeps counts alone.
     """
     today = _today(now, tz)
     first = today - timedelta(days=days - 1)
@@ -107,4 +134,9 @@ def activity(conn: sqlite3.Connection, tz: ZoneInfo, now: float, days: int, runs
         if day in series[b] and (agent_id is None or run_agent == agent_id):
             series[b][day] += n
 
-    return {"days": labels, "series": {b: [series[b][label] for label in labels] for b in BUCKETS}}
+    names = _job_names(conn, tz, _day_start(max(first, first_live), tz), agent_id)
+    return {
+        "days": labels,
+        "series": {b: [series[b][label] for label in labels] for b in BUCKETS},
+        "jobs": {b: [_describe_jobs(names.get((label, b), {})) for label in labels] for b in BUCKETS},
+    }

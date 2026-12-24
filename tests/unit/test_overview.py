@@ -66,6 +66,24 @@ class TestActivity:
         series = activity.activity(conn, IST, NOW, days=1, runs_days=30)["series"]
         assert (series["running"], series["failed"]) == ([1], [1])
 
+    def test_lists_job_names_per_day_and_outcome(self, conn):
+        add_run(conn, job="Nightly")
+        add_run(conn, job="Nightly", started=NOW - 30)
+        add_run(conn, job="Alpha", status="failed")
+        jobs = activity.activity(conn, IST, NOW, days=1, runs_days=30)["jobs"]
+        assert jobs["success"] == [["Nightly \u00d72"]]
+        assert jobs["failed"] == [["Alpha"]]
+        assert jobs["running"] == [[]]
+
+    def test_job_names_are_capped_and_absent_for_rolled_up_days(self, conn):
+        for i in range(activity.MAX_JOBS_PER_BUCKET + 3):
+            add_run(conn, job=f"job{i:02d}")
+        add_run(conn, job="old", started=at(10, 9))
+        result = activity.activity(conn, IST, NOW, days=7, runs_days=3)
+        today = result["jobs"]["success"][-1]
+        assert len(today) == activity.MAX_JOBS_PER_BUCKET + 1 and today[-1] == "+3 more"
+        assert result["jobs"]["success"][result["days"].index("2026-01-10")] == []
+
     def test_can_be_limited_to_one_agent(self, conn):
         add_run(conn, agent="a")
         add_run(conn, agent="b")

@@ -296,11 +296,11 @@ class TestSurfaces:
         conn.close()
         for path in ("/", "/agents"):
             bar = web.client.get(path).get_data(as_text=True).split("topbar-right")[1].split("</header>")[0]
-            assert "Dashboard update available" in bar
-            assert 'href="/agents"' in bar and "Agent updates available" in bar
+            assert bar.count("update-flag") == 1
+            assert 'href="/agents"' in bar and "Dashboard update" in bar and "Agent updates available" in bar
         monkeypatch.setattr(settings, "VERSION", "0.7.0")
         bar = web.client.get("/").get_data(as_text=True).split("topbar-right")[1].split("</header>")[0]
-        assert "Dashboard update available" not in bar
+        assert "Dashboard update" not in bar
 
     def test_a_page_still_renders_when_the_database_cannot_be_read(self, web, monkeypatch):
         def broken(*_a, **_k):

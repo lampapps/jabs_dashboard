@@ -8,6 +8,7 @@ export function createActivityChart(canvas, noteEl) {
   let chart = null;
   let signature = "";
   let last = null;
+  const jobsFor = (item) => (last && last.jobs && last.jobs[BUCKETS[item.datasetIndex]]?.[item.dataIndex]) || [];
 
   function build() {
     const text = cssVar("--muted");
@@ -26,6 +27,12 @@ export function createActivityChart(canvas, noteEl) {
           y: { stacked: true, beginAtZero: true, ticks: { color: text, precision: 0 }, grid: { color: grid } },
         },
         plugins: {
+          tooltip: {
+            callbacks: {
+              // Job names under each outcome's count (days kept only as rolled-up counts have none).
+              afterLabel: (item) => jobsFor(item).map((line) => "   " + line),
+            },
+          },
           legend: {
             position: "bottom",
             labels: {
@@ -40,10 +47,10 @@ export function createActivityChart(canvas, noteEl) {
   }
 
   function update(activity) {
-    last = activity;
     const next = JSON.stringify(activity);
     if (next === signature) return;
     signature = next;
+    last = activity;
     chart.data.labels = activity.days.map(fmtDayLabel);
     chart.data.datasets.forEach((ds, i) => { ds.data = activity.series[BUCKETS[i]]; });
     chart.update("none");
